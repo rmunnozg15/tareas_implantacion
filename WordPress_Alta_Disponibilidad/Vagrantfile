@@ -1,0 +1,105 @@
+# -*- mode: ruby -*-
+require "securerandom"
+
+template = File.join(__dir__, ".env.ejemplo")
+env_path = File.join(__dir__, ".env")
+ejemplo = File.read(template, encoding: "bom|utf-8").gsub("\r\n", "\n")
+if ARGV.include?("up") && !File.exist?(env_path)
+  values = ejemplo.gsub(/^(\w+_PASSWORD)=GENERAR$/) { "#{$1}=#{SecureRandom.hex(24)}" }
+  File.open(env_path, File::WRONLY | File::CREAT | File::EXCL, 0600) { |file| file.write(values) }
+end
+
+def read_env(text)
+  values = {}
+  text.each_line do |line|
+    line = line.strip
+    next if line.empty? || line.start_with?("#")
+    key, value = line.split("=", 2)
+    raise "Revisa el formato CLAVE=valor de .env" unless key.match?(/\A[A-Z_]+\z/) && value && !value.empty?
+    values[key] = value
+  end
+  values
+end
+
+template_settings = read_env(ejemplo)
+settings = template_settings
+if File.exist?(env_path)
+  settings = read_env(File.read(env_path, encoding: "bom|utf-8"))
+  template_settings.each_key { |key| settings.fetch(key) }
+  %w[DB_PASSWORD WP_ADMIN_PASSWORD].each do |key|
+    raise "#{key} debe tener entre 32 y 64 cifras hexadecimales" unless settings.fetch(key).match?(/\A[0-9a-f]{32,64}\z/)
+  end
+  raise "Usa contraseñas distintas" if settings["DB_PASSWORD"] == settings["WP_ADMIN_PASSWORD"]
+end
+%w[DB_NAME DB_USER WP_ADMIN].each do |key|
+  raise "#{key} admite letras, números y guiones bajos" unless settings.fetch(key).match?(/\A[a-z][a-z0-9_]{0,30}\z/)
+end
+raise "WP_THEME incorrecto" unless settings["WP_THEME"].match?(/\A[a-z0-9-]+\z/)
+raise "WP_ADMIN_EMAIL incorrecto" unless settings["WP_ADMIN_EMAIL"].match?(/\A[\w.+-]+@[\w.-]+\.[a-z]+\z/)
+http = Integer(settings["HTTP_PORT"])
+ram = Integer(settings["DB_RAM"])
+raise "HTTP_PORT inválido o reservado para SSH de Vagrant" unless (1024..65535).cover?(http) && !(2281..2288).cover?(http)
+raise "DB_RAM debe ser 1024 o 768" unless [1024, 768].include?(ram)
+
+# El orden importa: Galera → HAProxy → WordPress/NFS → Nginx web → balanceador.
+machines = [
+  ["serverdatosRoberto",   "10.44.0.41", "galera"],
+  ["serverdatos2Roberto",  "10.44.0.42", "galera"],
+  ["serverdatos3Roberto",  "10.44.0.43", "galera"],
+  ["proxyBBDDRoberto",     "10.44.0.30", "haproxy"],
+  ["serverNFSRoberto",     "10.44.0.23", "nfs"],
+  ["serverweb1Roberto",    "10.44.0.21", "web"],
+  ["serverweb2Roberto",    "10.44.0.22", "web"],
+  ["balanceadorRoberto",   "10.44.0.10", "balanceador"]
+]
+network = {
+  "DB1" => machines[0][1], "DB2" => machines[1][1], "DB3" => machines[2][1],
+  "PROXY" => machines[3][1], "NFS" => machines[4][1], "WEB1" => machines[5][1],
+  "WEB2" => machines[6][1], "LB" => machines[7][1]
+}
+hosts = machines.map { |name, ip, _role| "#{ip} #{name}" }.join("\n")
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "debian/bookworm64"
+  config.vm.box_check_update = false
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.boot_timeout = 420
+  machines.each_with_index do |(name, ip, role), i|
+    config.vm.define name do |machine|
+      machine.vm.hostname = name
+      machine.vm.network "private_network", ip: ip, netmask: "255.255.255.0",
+                         virtualbox__intnet: "wordpress-ha-roberto"
+      # SSH de gestión en loopback; no abre servicios a la red del anfitrión.
+      machine.vm.network "forwarded_port", guest: 22, host: 2281 + i,
+                         host_ip: "127.0.0.1", id: "ssh"
+      if role == "balanceador"
+        machine.vm.network "forwarded_port", guest: 80, host: http,
+                           host_ip: "127.0.0.1", auto_correct: false, id: "wordpress"
+      end
+      machine.vm.provider "virtualbox" do |vb|
+        vb.name = name
+        vb.memory = role == "galera" ? ram : 512
+        vb.cpus = 1
+      end
+      staging = "/home/vagrant/.wordpress-ha"
+      machine.vm.provision "shell", privileged: false, inline: "install -d -m 700 #{staging}"
+      %W[comun.sh #{role}.sh].each do |file|
+        machine.vm.provision "file", source: File.join(__dir__, "provision", file), destination: "#{staging}/#{file}"
+      end
+      env = network.merge("NODE_IP" => ip, "NODE_NAME" => name, "HOST_LIST" => hosts,
+                          "SITE_URL" => "http://localhost:#{http}")
+      env.merge!(settings.slice("DB_NAME", "DB_USER", "DB_PASSWORD")) if role == "nfs" || ip == network["DB3"]
+      env.merge!(settings.slice("WP_ADMIN", "WP_ADMIN_PASSWORD", "WP_ADMIN_EMAIL", "WP_THEME")) if role == "nfs"
+      machine.vm.provision "shell", env: env, inline: <<~BASH
+        set -eu
+        install -d -m 700 /opt/wordpress-ha
+        for file in comun.sh #{role}.sh; do
+          install -m 600 "#{staging}/$file" "/opt/wordpress-ha/$file"
+          sed -i 's/\\r$//' "/opt/wordpress-ha/$file"
+          bash -n "/opt/wordpress-ha/$file"
+        done
+        bash /opt/wordpress-ha/#{role}.sh
+      BASH
+    end
+  end
+end

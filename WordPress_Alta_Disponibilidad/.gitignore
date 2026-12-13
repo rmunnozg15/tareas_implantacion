@@ -1,0 +1,7 @@
+.vagrant/
+.env
+.env.*
+!.env.ejemplo
+*.key
+*.log
+/demo/*.mp4
