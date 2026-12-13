@@ -1,0 +1,87 @@
+# -*- mode: ruby -*-
+# Configuración del anfitrión. La carpeta del proyecto nunca se monta en la VM.
+require "securerandom"
+require "fileutils"
+project = File.expand_path(__dir__)
+env_file = File.join(project, ".env")
+archivo_ejemplo = File.join(project, ".env.ejemplo")
+ejemplo = File.read(archivo_ejemplo, encoding: "bom|utf-8").gsub("\r\n", "\n")
+if !File.exist?(env_file) && ARGV.include?("up")
+  generated = ejemplo.gsub(/^(\w+_PASSWORD)=GENERAR$/) { "#{$1}=#{SecureRandom.hex(24)}" }
+  File.open(env_file, File::WRONLY | File::CREAT | File::EXCL, 0600) { |f| f.write(generated) }
+end
+
+def read_settings(content)
+  content.lines.map(&:chomp).reject { |line| line.empty? || line.start_with?("#") }.to_h do |line|
+    key, value = line.split("=", 2)
+    raise "Línea de .env incorrecta" unless key.match?(/\A[A-Z][A-Z_]*\z/) && value
+    [key, value]
+  end
+end
+
+has_env = File.file?(env_file)
+template_settings = read_settings(ejemplo)
+settings = has_env ? read_settings(File.read(env_file, encoding: "bom|utf-8")) : template_settings
+template_settings.each_key { |key| settings.fetch(key) }
+settings.each do |key, value|
+  next unless has_env && key.end_with?("_PASSWORD")
+  raise "Configura #{key} en .env" if value == "GENERAR" || value.length < 16
+end
+users = %w[ADMIN_USER EDITOR_USER AUTHOR_USER CONTRIB_USER].map { |key| settings.fetch(key) }
+raise "Usa cuatro usuarios distintos y evita admin como administrador" unless users.map(&:downcase).uniq.length == 4 && users.first.downcase != "admin"
+http, https = %w[HTTP_PORT HTTPS_PORT].map { |key| Integer(settings.fetch(key)) }
+raise "Los puertos del anfitrión deben ser distintos y superiores a 1023" unless http != https && [http, https].all? { |p| (1024..65535).cover?(p) }
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "debian/bookworm64"
+  config.vm.hostname = settings.fetch("VM_NAME")
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.network "forwarded_port", guest: 80, host: http, host_ip: "127.0.0.1", auto_correct: false
+  config.vm.network "forwarded_port", guest: 443, host: https, host_ip: "127.0.0.1", auto_correct: false
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = settings.fetch("VM_NAME")
+    vb.memory = Integer(settings.fetch("VM_MEMORY"))
+    vb.cpus = Integer(settings.fetch("VM_CPUS"))
+  end
+
+  # El transporte SSH funciona sin Guest Additions ni rsync en Windows.
+  staging = "/home/vagrant/.lemp-stage"
+  config.vm.provision "shell", privileged: false, inline: "install -d -m 700 #{staging}"
+  config.vm.provision "file", source: has_env ? env_file : archivo_ejemplo, destination: "#{staging}/settings"
+  config.vm.provision "file", source: File.join(project, "demo", "prueba-subida.png"), destination: "#{staging}/laboratorio.png"
+  Dir[File.join(project, "provision", "*")].sort.each do |source|
+    config.vm.provision "file", source: source, destination: "#{staging}/#{File.basename(source)}"
+  end
+  config.vm.provision "shell", inline: <<~BASH
+    set -eu
+    install -d -m 700 /opt/lemp
+    for source in #{staging}/*; do
+      target="/opt/lemp/$(basename "$source")"
+      install -m 600 "$source" "$target"
+      if [[ "$target" != *.png ]]; then sed -i 's/\\r$//' "$target"; fi
+    done
+    rm -f #{staging}/settings
+    cd /opt/lemp
+    bash lemp.sh
+    bash https.sh
+    bash wordpress.sh
+    bash audit.sh antes
+    bash harden.sh
+    bash audit.sh despues
+    bash verify.sh
+  BASH
+
+  # Solo se exportan los informes de la VM que acaba de superar la verificación.
+  config.trigger.after [:up, :provision] do |trigger|
+    trigger.ruby do |_env, machine|
+      if machine.communicate.test("test -r /var/local/lemp-audit/informe.md")
+        destination = File.join(project, "auditoria")
+        FileUtils.mkdir_p(destination)
+        %w[antes.json despues.json antes-controles.json despues-controles.json informe.md subida.json].each do |name|
+          machine.communicate.download("/var/local/lemp-audit/#{name}", File.join(destination, name))
+        end
+        machine.communicate.download("/etc/ssl/certs/lemp-localhost.crt", File.join(destination, "localhost.crt"))
+      end
+    end
+  end
+end

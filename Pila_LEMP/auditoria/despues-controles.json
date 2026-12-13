@@ -1,0 +1,10 @@
+{
+  "token_configurado": false,
+  "utc": "2026-12-11T18:50:00.087114+00:00",
+  "servidor": "nginx",
+  "generador_html": "Ausente",
+  "readme": "404",
+  "license": "404",
+  "edicion_bloqueada": "Sí",
+  "limite": "4 intentos / 1200 s"
+}

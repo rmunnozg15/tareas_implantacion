@@ -1,0 +1,94 @@
+2026-12-11T18:50:36.123155+00:00
+$ vagrant status
+Current machine states:
+
+default                   running (virtualbox)
+
+The VM is running. To stop this VM, you can run `vagrant halt` to
+shut it down forcefully, or you can run `vagrant suspend` to simply
+suspend the virtual machine. In either case, to restart it again,
+simply run `vagrant up`.
+
+$ hostname
+lempRoberto
+
+$ cat /etc/debian_version
+12.7
+
+$ systemctl --no-pager --lines=0 status nginx php8.2-fpm mariadb
+● nginx.service - A high performance web server and a reverse proxy server
+     Loaded: loaded (/lib/systemd/system/nginx.service; enabled; preset: enabled)
+     Active: active (running) since Fri 2026-12-11 11:04:46 UTC; 7h ago
+       Docs: man:nginx(8)
+    Process: 29784 ExecReload=/usr/sbin/nginx -g daemon on; master_process on; -s reload (code=exited, status=0/SUCCESS)
+   Main PID: 10088 (nginx)
+      Tasks: 3 (limit: 3514)
+     Memory: 4.3M
+        CPU: 687ms
+     CGroup: /system.slice/nginx.service
+             ├─10088 "nginx: master process /usr/sbin/nginx -g daemon on; master_process on;"
+             ├─29785 "nginx: worker process"
+             └─29786 "nginx: worker process"
+
+● php8.2-fpm.service - The PHP 8.2 FastCGI Process Manager
+     Loaded: loaded (/lib/systemd/system/php8.2-fpm.service; enabled; preset: enabled)
+     Active: active (running) since Fri 2026-12-11 18:49:48 UTC; 1min 2s ago
+       Docs: man:php-fpm8.2(8)
+    Process: 29631 ExecStartPost=/usr/lib/php/php-fpm-socket-helper install /run/php/php-fpm.sock /etc/php/8.2/fpm/pool.d/www.conf 82 (code=exited, status=0/SUCCESS)
+   Main PID: 29627 (php-fpm8.2)
+     Status: "Processes active: 0, idle: 2, Requests: 18, slow: 0, Traffic: 0.00req/sec"
+      Tasks: 3 (limit: 3514)
+     Memory: 69.6M
+        CPU: 1.074s
+     CGroup: /system.slice/php8.2-fpm.service
+             ├─29627 "php-fpm: master process (/etc/php/8.2/fpm/php-fpm.conf)"
+             ├─29629 "php-fpm: pool www"
+             └─29630 "php-fpm: pool www"
+
+● mariadb.service - MariaDB 10.11.19 database server
+     Loaded: loaded (/lib/systemd/system/mariadb.service; enabled; preset: enabled)
+     Active: active (running) since Fri 2026-12-11 18:49:48 UTC; 1min 2s ago
+       Docs: man:mariadbd(8)
+             https://mariadb.com/docs/server/server-management/starting-and-stopping-mariadb/systemd
+    Process: 29674 ExecStartPost=/etc/mysql/debian-start (code=exited, status=0/SUCCESS)
+   Main PID: 29628 (mariadbd)
+     Status: "Taking your SQL requests now..."
+      Tasks: 15 (limit: 23193)
+     Memory: 114.0M
+        CPU: 479ms
+     CGroup: /system.slice/mariadb.service
+             └─29628 /usr/sbin/mariadbd
+
+$ sudo ss -tlnp
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess                                                                               
+LISTEN 0      511          0.0.0.0:443        0.0.0.0:*    users:(("nginx",pid=29786,fd=13),("nginx",pid=29785,fd=13),("nginx",pid=10088,fd=13))
+LISTEN 0      511        127.0.0.1:8443       0.0.0.0:*    users:(("nginx",pid=29786,fd=14),("nginx",pid=29785,fd=14),("nginx",pid=10088,fd=14))
+LISTEN 0      511          0.0.0.0:80         0.0.0.0:*    users:(("nginx",pid=29786,fd=5),("nginx",pid=29785,fd=5),("nginx",pid=10088,fd=5))   
+LISTEN 0      128          0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=624,fd=3))                                                        
+LISTEN 0      80         127.0.0.1:3306       0.0.0.0:*    users:(("mariadbd",pid=29628,fd=18))                                                 
+LISTEN 0      4096       127.0.0.1:46663      0.0.0.0:*    users:(("containerd",pid=5168,fd=11))                                                
+LISTEN 0      128             [::]:22            [::]:*    users:(("sshd",pid=624,fd=4))
+
+$ sudo -Hu wpdeploy -- wp --path=/var/www/wordpress user list --fields=user_login,roles
+user_login	roles
+cantera	contributor
+cronista	author
+redaccion	editor
+roberto	administrator
+
+$ sudo -Hu wpdeploy -- wp --path=/var/www/wordpress plugin list --fields=name,status,version
+name	status	version
+akismet	inactive	5.7.2
+classic-editor	active	1.7.0
+hello	inactive	1.7.2
+limit-login-attempts-reloaded	active	3.4.13
+regenerate-thumbnails	active	3.1.6
+lemp-privacidad	must-use
+
+$ sudo -Hu wpdeploy -- wp --path=/var/www/wordpress theme list --status=active
+name	status	update	version	update_version	auto_update	type
+generatepress	active	none	3.6.1		off	classic
+
+$ stat -c '%a %U:%G %n' /var/www/wordpress/wp-config.php /var/www/wordpress/wp-content/uploads
+640 wpdeploy:www-data /var/www/wordpress/wp-config.php
+755 www-data:www-data /var/www/wordpress/wp-content/uploads

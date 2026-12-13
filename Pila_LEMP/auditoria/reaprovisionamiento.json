@@ -1,0 +1,56 @@
+{
+  "antes.json": "8f4f0b30e33e6c80089b13917b3890a38ff5b1f916a09cc9d4e4716c556cb511",
+  "antes-controles.json": "604ba022147274f4764f8e94965bdb57c877227c8754ae0fe62374c88af8233a",
+  "fecha_utc": "2026-12-11T18:50:36.061379+00:00",
+  "credenciales_conservadas": true,
+  "cuentas_estables": [
+    {
+      "ID": 1,
+      "user_login": "roberto",
+      "roles": "administrator"
+    },
+    {
+      "ID": 2,
+      "user_login": "redaccion",
+      "roles": "editor"
+    },
+    {
+      "ID": 3,
+      "user_login": "cronista",
+      "roles": "author"
+    },
+    {
+      "ID": 4,
+      "user_login": "cantera",
+      "roles": "contributor"
+    }
+  ],
+  "contenidos_estables": [
+    {
+      "ID": 1,
+      "post_type": "post",
+      "post_name": "hola-mundo"
+    },
+    {
+      "ID": 2,
+      "post_type": "page",
+      "post_name": "pagina-ejemplo"
+    },
+    {
+      "ID": 4,
+      "post_type": "page",
+      "post_name": "el-laboratorio"
+    },
+    {
+      "ID": 5,
+      "post_type": "post",
+      "post_name": "una-peticion-web"
+    },
+    {
+      "ID": 6,
+      "post_type": "post",
+      "post_name": "equipo-editorial"
+    }
+  ],
+  "linea_base_identica": true
+}

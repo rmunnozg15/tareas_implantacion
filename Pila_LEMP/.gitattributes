@@ -1,0 +1,9 @@
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.php text eol=lf
+*.conf text eol=lf
+.env.ejemplo text eol=lf
+Vagrantfile text eol=lf
+*.png binary
+*.mp4 binary

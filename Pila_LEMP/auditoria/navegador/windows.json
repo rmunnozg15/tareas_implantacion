@@ -1,0 +1,82 @@
+{
+  "fecha_utc": "2026-12-11T18:48:33.098Z",
+  "navegador": "Google Chrome 158.0.8127.108",
+  "certificado": {
+    "sujeto": "CN=localhost",
+    "emisor": "CN=localhost",
+    "san": "DNS:localhost, IP Address:127.0.0.1, IP Address:0:0:0:0:0:0:0:1",
+    "huella_sha256": "D0:E2:C8:5D:25:DE:FD:09:F4:F4:E7:95:43:8F:8B:43:AD:50:17:15:55:05:23:51:E4:A9:00:EF:2C:48:1A:55"
+  },
+  "confianza": "Certificado validado por HTTPS con la copia pública de la VM. Clave pública fijada solo en el proceso Chrome de prueba.",
+  "redirecciones": [
+    {
+      "origen": "http://localhost:8080/una-peticion-web/?origen=verificacion",
+      "estado": 301,
+      "destino": "https://localhost:8443/una-peticion-web/?origen=verificacion"
+    },
+    {
+      "origen": "http://localhost:8080/",
+      "estado": 301,
+      "destino": "https://localhost:8443/"
+    },
+    {
+      "origen": "https://localhost:8443/favicon.ico",
+      "estado": 302,
+      "destino": "https://localhost:8443/wp-includes/images/w-logo-gray-white-bg.png"
+    },
+    {
+      "origen": "https://localhost:8443/favicon.ico",
+      "estado": 302,
+      "destino": "https://localhost:8443/wp-includes/images/w-logo-gray-white-bg.png"
+    },
+    {
+      "origen": "https://localhost:8443/wp-admin/",
+      "estado": 302,
+      "destino": "https://localhost:8443/wp-login.php?redirect_to=https%3A%2F%2Flocalhost%3A8443%2Fwp-admin%2F&reauth=1"
+    }
+  ],
+  "respuestas": [
+    {
+      "url": "https://localhost:8443/una-peticion-web/?origen=verificacion",
+      "tipo": "Document",
+      "estado": 200,
+      "protocolo": "h2"
+    },
+    {
+      "url": "https://localhost:8443/",
+      "tipo": "Document",
+      "estado": 200,
+      "protocolo": "h2"
+    },
+    {
+      "url": "https://localhost:8443/el-laboratorio/",
+      "tipo": "Document",
+      "estado": 200,
+      "protocolo": "h2"
+    },
+    {
+      "url": "https://localhost:8443/wp-content/uploads/laboratorio.png",
+      "tipo": "Image",
+      "estado": 200,
+      "protocolo": "h2"
+    },
+    {
+      "url": "https://localhost:8443/wp-login.php?redirect_to=https%3A%2F%2Flocalhost%3A8443%2Fwp-admin%2F&reauth=1",
+      "tipo": "Document",
+      "estado": 200,
+      "protocolo": "h2"
+    },
+    {
+      "url": "https://localhost:8443/wp-admin/images/wordpress-logo-gray.svg?ver=20260303",
+      "tipo": "Image",
+      "estado": 200,
+      "protocolo": "h2"
+    },
+    {
+      "url": "https://localhost:8443/readme.html",
+      "tipo": "Document",
+      "estado": 404,
+      "protocolo": "h2"
+    }
+  ]
+}
